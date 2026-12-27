@@ -66,6 +66,9 @@ const TOPICS = [
   },
 ];
 
+// `./api` in prose is often an import of `./api.ts`.
+const existsAsModule = (file) => ['', '.js', '.ts', '.tsx', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.py'].some((ext) => fs.existsSync(file + ext));
+
 const list = (values) => [...values].join(' and ');
 
 /** Paths git ignores are usually generated, so their absence means nothing. */
@@ -98,10 +101,10 @@ function checkPaths(doc, line, root, paths, missing) {
   for (const [candidate, severity] of candidates) {
     let target = candidate.replace(/[#?].*$/, '').replace(/:\d+$/, '');
     try { target = decodeURIComponent(target); } catch { /* keep the literal text */ }
-    if (!target || /[*{}<>$]/.test(target) || GENERATED.test(target)) continue;
+    if (!target || /[*{}<>$]|\.{3}/.test(target) || GENERATED.test(target)) continue;
     const options = target.startsWith('/') ? [path.join(root, target)] : [path.resolve(root, doc.dir, target), path.resolve(root, doc.scope, target), path.resolve(root, target)];
     const inside = options.filter((p) => !path.relative(root, p).startsWith('..'));
-    if (!inside.length || inside.some((p) => fs.existsSync(p))) continue;
+    if (!inside.length || inside.some(existsAsModule)) continue;
     // Docs often write `ui/menu.py` for `src/pkg/ui/menu.py`.
     const suffix = `/${path.posix.normalize(target).replace(/^\/|\/$/g, '')}`;
     if (!/^\.{0,2}\//.test(target) && paths.some((p) => p.endsWith(suffix))) continue;

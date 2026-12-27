@@ -45,6 +45,11 @@ test('accepts paths written relative to a package directory', (t) => {
   assert.deepEqual(lint(root).findings.map((f) => f.message), ['`ui/gone.py` does not exist', '`./ui/menu.py` does not exist']);
 });
 
+test('accepts module imports without an extension and elided paths', (t) => {
+  const root = repo(t, { 'src/api.ts': '', 'src/AGENTS.md': 'Import from `./api` or `./gone`. See `src/pkg/...`.' });
+  assert.deepEqual(lint(root).findings.map((f) => f.message), ['`./gone` does not exist']);
+});
+
 test('accepts missing paths that git ignores', (t) => {
   const root = repo(t, { '.gitignore': 'plans/\ngen.json\n', 'AGENTS.md': '`plans/a.md` `docs/gen.json` `docs/gone.json`' });
   assert.equal(spawnSync('git', ['init', '-q', root]).status, 0);
