@@ -42,7 +42,7 @@ test('resolves paths from a nested file and from the root', (t) => {
 
 test('accepts paths written relative to a package directory', (t) => {
   const root = repo(t, { 'src/pkg/ui/menu.py': '', 'AGENTS.md': '`ui/menu.py` `ui/` `ui/gone.py` `./ui/menu.py`' });
-  assert.deepEqual(lint(root).findings.map((f) => f.message), ['`ui/gone.py` does not exist', '`./ui/menu.py` does not exist']);
+  assert.deepEqual(lint(root).findings.map((f) => f.message), ['`ui/gone.py` does not exist', '`./ui/menu.py` does not exist; did you mean `src/pkg/ui/menu.py`?']);
 });
 
 test('accepts module imports without an extension and elided paths', (t) => {
@@ -107,6 +107,29 @@ test('supports ignore comments, ignored paths and disabled rules', (t) => {
   assert.deepEqual(rules(root), ['missing-path']);
   assert.deepEqual(rules(root, { ignore: ['x'] }), []);
   assert.deepEqual(rules(root, { disable: ['missing-path'] }), []);
+});
+
+test('suggests the only file with the same name', (t) => {
+  const root = repo(t, { 'guides/Setup.md': '', 'a/x.md': '', 'b/x.md': '', '.one/set.json': '', 'AGENTS.md': '[s](docs/setup.md) [x](docs/x.md) [j](.two/set.json)' });
+  assert.deepEqual(lint(root).findings.map((f) => f.message), [
+    '`docs/setup.md` does not exist; did you mean `guides/Setup.md`?',
+    '`docs/x.md` does not exist',
+    '`.two/set.json` does not exist',
+  ]);
+});
+
+test('CLI reads .agentdrift.json and rejects mistakes in it', (t) => {
+  const run = (config, ...args) => {
+    const root = repo(t, { '.agentdrift.json': config, 'AGENTS.md': '`a/gone.js`', 'old/AGENTS.md': '[x](gone.md)' });
+    return spawnSync(process.execPath, [CLI, root, ...args], { encoding: 'utf8' });
+  };
+  assert.equal(run('{}').status, 1);
+  assert.equal(run('{"ignore":["old"]}').status, 0);
+  assert.equal(run('{"ignore":["old"],"strict":true}').status, 1);
+  assert.equal(run('{"ignore":["old"],"strict":true}', '--disable', 'missing-path').status, 0);
+  for (const bad of ['{', '[]', '{"ignored":[]}', '{"ignore":"old"}', '{"disable":["nope"]}']) {
+    assert.equal(run(bad).status, 2, bad);
+  }
 });
 
 test('CLI exit codes and formats', (t) => {

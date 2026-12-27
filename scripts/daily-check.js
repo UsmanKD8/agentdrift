@@ -26,7 +26,7 @@ const MAX_PER_REPO = 30; // keeps the report below GitHub's issue size limit
 
 /** One line per finding, without line numbers: those move with every edit. */
 export const toKey = (repo, { file, rule, severity, message }) =>
-  `${repo} | ${file} | ${severity} | ${rule} | ${message.replace(/:\d+$/, '')}`.replace(/\s+/g, ' ').replaceAll('```', "'''").slice(0, 160);
+  `${repo} | ${file} | ${severity} | ${rule} | ${message.replace(/:\d+$|; did you mean .*$/, '')}`.replace(/\s+/g, ' ').replaceAll('```', "'''").slice(0, 160);
 
 export const readKeys = (report) => report.split(/\r?\n/).filter((line) => /^[\w.-]+\/[\w.-]+ \| /.test(line));
 

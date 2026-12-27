@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
+import { CONFIG_FILE, loadConfig } from '../src/config.js';
 import { lint, RULES } from '../src/index.js';
 import { formats } from '../src/report.js';
 
@@ -13,6 +14,8 @@ Options:
   --strict                     Exit with 1 on warnings too
   --version                    Print the version
   --help                       Print this help
+
+The same settings can go in ${CONFIG_FILE}: { "ignore": [], "disable": [], "strict": false }
 
 Rules:
 ${Object.entries(RULES).map(([name, text]) => `  ${name.padEnd(20)} ${text}`).join('\n')}
@@ -37,15 +40,20 @@ function main() {
   }
   if (positionals.length > 1) throw new Error('Pass one directory at most');
   if (!Object.hasOwn(formats, values.format)) throw new Error(`Unknown format "${values.format}"`);
-  const unknown = values.disable.find((rule) => !Object.hasOwn(RULES, rule));
-  if (unknown) throw new Error(`Unknown rule "${unknown}"`);
   const root = positionals[0] ?? '.';
   if (!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${root}`);
 
-  const result = lint(root, values);
+  const config = loadConfig(root);
+  const ignore = [...config.ignore, ...values.ignore];
+  const disable = [...config.disable, ...values.disable];
+  const strict = config.strict || values.strict;
+  const unknown = disable.find((rule) => !Object.hasOwn(RULES, rule));
+  if (unknown !== undefined) throw new Error(`Unknown rule "${unknown}"`);
+
+  const result = lint(root, { ignore, disable });
   const output = formats[values.format](result);
   if (output) console.log(output);
-  if (result.findings.some((f) => values.strict || f.severity === 'error')) process.exitCode = 1;
+  if (result.findings.some((f) => strict || f.severity === 'error')) process.exitCode = 1;
 }
 
 try {

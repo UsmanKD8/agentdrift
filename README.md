@@ -24,7 +24,7 @@ As a GitHub Action, with annotations on the pull request:
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: UsmanKD8/agentdrift@v0.1.0
+- uses: UsmanKD8/agentdrift@v0.2.0
 ```
 
 Errors fail the run. Warnings do so only with `--strict`. Run with `--help` for all options.
@@ -47,6 +47,16 @@ To skip one line, put this above it:
 
 ```md
 <!-- agentdrift-ignore-next-line -->
+```
+
+To skip whole paths or rules, for example in the GitHub Action, add `.agentdrift.json` to the directory you check:
+
+```json
+{
+  "ignore": ["examples"],
+  "disable": ["conflicting-style"],
+  "strict": true
+}
 ```
 
 ## Limits

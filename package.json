@@ -1,6 +1,6 @@
 {
   "name": "agentdrift",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find conflicts and stale references across AGENTS.md, CLAUDE.md, Cursor, Copilot and Gemini instruction files.",
   "type": "module",
   "bin": { "agentdrift": "bin/agentdrift.js" },

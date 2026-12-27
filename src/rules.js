@@ -78,6 +78,17 @@ function gitIgnored(root, paths) {
   return new Set((stdout ?? '').split('\0').filter(Boolean));
 }
 
+// `.pax/settings.json` and `.claude/settings.json` belong to different tools.
+const dotDirs = (file) => file.split('/').slice(0, -1).filter((part) => /^\.[^.]/.test(part)).join('/');
+
+/** The only file with the same name, ignoring case, is probably the one that was meant. */
+function suggest(target, paths) {
+  const name = path.posix.basename(target).toLowerCase();
+  if (!name.includes('.', 1)) return '';
+  const same = paths.filter((p) => path.posix.basename(p).toLowerCase() === name && dotDirs(p) === dotDirs(target));
+  return same.length === 1 ? `; did you mean \`${same[0].slice(1)}\`?` : '';
+}
+
 function checkPaths(doc, line, root, paths, missing) {
   if (line.code) return;
   const candidates = new Map(); // path -> severity
@@ -109,7 +120,7 @@ function checkPaths(doc, line, root, paths, missing) {
     const suffix = `/${path.posix.normalize(target).replace(/^\/|\/$/g, '')}`;
     if (!/^\.{0,2}\//.test(target) && paths.some((p) => p.endsWith(suffix))) continue;
     const tried = inside.map((p) => path.relative(root, p).replaceAll('\\', '/') + (target.endsWith('/') ? '/' : ''));
-    missing.push({ doc, line, candidate, severity, tried });
+    missing.push({ doc, line, candidate, severity, tried, hint: suggest(target, paths) });
   }
 }
 
@@ -167,8 +178,8 @@ export function check(root, found) {
   }
 
   const ignored = gitIgnored(root, missing.flatMap((m) => m.tried));
-  for (const { doc, line, candidate, severity, tried } of missing) {
-    if (!tried.some((p) => ignored.has(p))) report('missing-path', severity, doc, line, `\`${candidate}\` does not exist`);
+  for (const { doc, line, candidate, severity, tried, hint } of missing) {
+    if (!tried.some((p) => ignored.has(p))) report('missing-path', severity, doc, line, `\`${candidate}\` does not exist${hint}`);
   }
 
   for (const { doc, topic, values } of stances) {
