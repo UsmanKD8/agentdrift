@@ -1,0 +1,17 @@
+{
+  "name": "agentdrift",
+  "version": "0.1.0",
+  "description": "Find conflicts and stale references across AGENTS.md, CLAUDE.md, Cursor, Copilot and Gemini instruction files.",
+  "type": "module",
+  "bin": { "agentdrift": "bin/agentdrift.js" },
+  "exports": "./src/index.js",
+  "files": ["bin", "src"],
+  "scripts": {
+    "test": "node --test",
+    "check": "node bin/agentdrift.js . --strict"
+  },
+  "engines": { "node": ">=20" },
+  "keywords": ["agents-md", "claude-md", "codex", "cursor", "copilot", "linter", "ai-agents", "cli"],
+  "repository": { "type": "git", "url": "git+https://github.com/UsmanKD8/agentdrift.git" },
+  "license": "MIT"
+}

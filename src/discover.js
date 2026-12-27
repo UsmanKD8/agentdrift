@@ -1,0 +1,62 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'vendor', 'coverage', 'target', '.next', '.venv', 'venv', 'worktrees']);
+const ROOT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.cursorrules', '.windsurfrules']);
+
+const isInstructionFile = (rel) =>
+  ROOT_NAMES.has(path.posix.basename(rel)) ||
+  /(^|\/)\.github\/copilot-instructions\.md$/.test(rel) ||
+  /(^|\/)\.github\/instructions\/.+\.instructions\.md$/.test(rel) ||
+  /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel);
+
+/** Directory whose code the file describes: `.github/x.md` describes the repo root. */
+const scopeOf = (rel) => {
+  const dir = path.posix.dirname(rel);
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude)(\/.*)?$/, '');
+  return scope === '' ? '.' : scope;
+};
+
+/** Files limited to certain globs may legitimately differ from repo-wide ones. */
+const isGlobScoped = (text) => {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+  const value = /^(?:globs|applyTo):[ \t]*(.*)$/m.exec(frontmatter);
+  if (!value) return false;
+  const glob = value[1].replace(/["']/g, '').trim();
+  if (glob === '**' || glob === '**/*' || glob === '*') return false;
+  return glob !== '' || /^(?:globs|applyTo):[ \t]*\r?\n[ \t]*-/m.test(frontmatter);
+};
+
+export function discover(root, ignore = []) {
+  const ignored = ignore.map((p) => p.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, ''));
+  const found = { docs: [], packages: [], makefiles: [], paths: [] };
+  const seen = new Set();
+
+  const walk = (dir, relDir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
+      if (ignored.some((p) => rel === p || rel.startsWith(`${p}/`))) continue;
+      const full = path.join(dir, entry.name);
+      found.paths.push(`/${rel}`);
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) walk(full, rel);
+      } else if (isInstructionFile(rel)) {
+        if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
+        const real = fs.realpathSync(full);
+        if (seen.has(real)) continue; // CLAUDE.md symlinked to AGENTS.md
+        seen.add(real);
+        const text = fs.readFileSync(full, 'utf8');
+        found.docs.push({ rel, text, dir: path.posix.dirname(rel), scope: scopeOf(rel), globScoped: isGlobScoped(text) });
+      } else if (entry.isFile() && entry.name === 'package.json') {
+        try {
+          found.packages.push(JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, '')));
+        } catch { /* malformed package.json is not ours to report */ }
+      } else if (entry.isFile() && /^(GNUm|M|m)akefile$/.test(entry.name)) {
+        found.makefiles.push(fs.readFileSync(full, 'utf8'));
+      }
+    }
+  };
+  walk(root, '');
+  found.docs.sort((a, b) => (a.rel < b.rel ? -1 : 1));
+  return found;
+}

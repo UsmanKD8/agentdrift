@@ -1,0 +1,20 @@
+name: agentdrift
+description: Find conflicts and stale references across AI agent instruction files
+inputs:
+  directory:
+    description: Directory to check
+    default: .
+  strict:
+    description: Fail on warnings too
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        args=(--format github)
+        if [ "$STRICT" = "true" ]; then args+=(--strict); fi
+        node "$GITHUB_ACTION_PATH/bin/agentdrift.js" "${args[@]}" -- "$DIRECTORY"
