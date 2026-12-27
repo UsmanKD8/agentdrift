@@ -17,14 +17,14 @@ CLAUDE.md:9  warning  quotes: double here, but single in AGENTS.md:12  [conflict
 Needs Node.js 20 or later.
 
 ```sh
-npx github:UsmanKD8/agentdrift
+npx agentdrift
 ```
 
 As a GitHub Action, with annotations on the pull request:
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: UsmanKD8/agentdrift@main
+- uses: UsmanKD8/agentdrift@v0.1.0
 ```
 
 Errors fail the run. Warnings do so only with `--strict`. Run with `--help` for all options.
