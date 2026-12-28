@@ -50,6 +50,16 @@ test('accepts module imports without an extension and elided paths', (t) => {
   assert.deepEqual(lint(root).findings.map((f) => f.message), ['`./gone` does not exist']);
 });
 
+test('accepts imports relative to a source file below the document', (t) => {
+  const root = repo(t, {
+    'other/src/far.ts': '',
+    'pkg/src/api/index.ts': '',
+    'pkg/src/auth-url.ts': '',
+    'pkg/AGENTS.md': 'Re-exports `./api` and `./auth-url`, not `./url`, `./far` or `./auth-url.js`. See [api](./api).',
+  });
+  assert.deepEqual(lint(root).findings.map((f) => f.message).sort(), ['./api', './auth-url.js', './far', './url'].map((p) => `\`${p}\` does not exist`));
+});
+
 test('accepts missing paths that git ignores', (t) => {
   const root = repo(t, { '.gitignore': 'plans/\ngen.json\n', 'AGENTS.md': '`plans/a.md` `docs/gen.json` `docs/gone.json`' });
   assert.equal(spawnSync('git', ['init', '-q', root]).status, 0);

@@ -67,7 +67,16 @@ const TOPICS = [
 ];
 
 // `./api` in prose is often an import of `./api.ts`.
-const existsAsModule = (file) => ['', '.js', '.ts', '.tsx', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.py'].some((ext) => fs.existsSync(file + ext));
+const MODULE_EXTENSIONS = ['', '.js', '.ts', '.tsx', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.py'];
+const existsAsModule = (file) => MODULE_EXTENSIONS.some((ext) => fs.existsSync(file + ext));
+
+/** `./api` is relative to the source file being described, which can be anywhere below the document. */
+function isImportBelow(target, scope, paths) {
+  if (!/^\.\/(?:[\w-]+\/)*[\w-]+$/.test(target)) return false;
+  const base = scope === '.' ? '/' : `/${scope}/`;
+  const endings = MODULE_EXTENSIONS.map((ext) => target.slice(1) + ext);
+  return paths.some((p) => p.startsWith(base) && endings.some((ending) => p.endsWith(ending)));
+}
 
 const list = (values) => [...values].join(' and ');
 
@@ -116,6 +125,7 @@ function checkPaths(doc, line, root, paths, missing) {
     const options = target.startsWith('/') ? [path.join(root, target)] : [path.resolve(root, doc.dir, target), path.resolve(root, doc.scope, target), path.resolve(root, target)];
     const inside = options.filter((p) => !path.relative(root, p).startsWith('..'));
     if (!inside.length || inside.some(existsAsModule)) continue;
+    if (severity === 'warning' && isImportBelow(target, doc.scope, paths)) continue;
     // Docs often write `ui/menu.py` for `src/pkg/ui/menu.py`.
     const suffix = `/${path.posix.normalize(target).replace(/^\/|\/$/g, '')}`;
     if (!/^\.{0,2}\//.test(target) && paths.some((p) => p.endsWith(suffix))) continue;
