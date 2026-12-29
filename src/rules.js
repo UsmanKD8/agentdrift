@@ -91,6 +91,12 @@ const absentPaths = (line) => [
   ...line.text.matchAll(/\bthere (?:is|['’]s) no(?: longer an?)?\s+`([^`]+)`/gi),
 ].map((m) => m[1].trim());
 
+/** `.tool/settings.json` with no `.tool` directory anywhere: a file the tool reads in its users' projects or home. */
+const isToolSettings = (target, paths) => {
+  const dir = /^(?:\.\/)?(\.[\w-]+)\/(?:settings|config)(?:\.local)?\.(?:json|toml)$/.exec(target)?.[1];
+  return dir !== undefined && !paths.some((p) => p.endsWith(`/${dir}`));
+};
+
 const list = (values) => [...values].join(' and ');
 
 /** Paths git ignores are usually generated, so their absence means nothing. */
@@ -140,6 +146,7 @@ function checkPaths(doc, line, root, paths, missing) {
     const options = target.startsWith('/') ? [path.join(root, target)] : [path.resolve(root, doc.dir, target), path.resolve(root, doc.scope, target), path.resolve(root, target)];
     const inside = options.filter((p) => !path.relative(root, p).startsWith('..'));
     if (!inside.length || inside.some(existsAsModule)) continue;
+    if (severity === 'warning' && isToolSettings(target, paths)) continue;
     if (severity === 'warning' && isImportBelow(target, doc.scope, paths)) continue;
     // Docs often write `ui/menu.py` for `src/pkg/ui/menu.py`.
     const suffix = `/${path.posix.normalize(target).replace(/^\/|\/$/g, '')}`;

@@ -96,6 +96,16 @@ test('accepts paths that the line says are absent', (t) => {
   assert.match(findings[0].message, /src\/new\.js/);
 });
 
+test('accepts settings files of a tool whose directory is not in the repository', (t) => {
+  const accepted = repo(t, { 'AGENTS.md': 'Users configure it in `.acme/settings.json`, `./.acme/settings.local.json` or `.acme/config.toml`.' });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, {
+    'pkg/.acme/hooks.json': '',
+    'AGENTS.md': '`.acme/settings.json` `.other/rules.json` `other/settings.json` [settings](.other/settings.json)',
+  });
+  assert.deepEqual(lint(reported).findings.map((f) => f.message).sort(), ['.acme/settings.json', '.other/rules.json', '.other/settings.json', 'other/settings.json'].map((p) => `\`${p}\` does not exist`));
+});
+
 test('checks CLAUDE.md imports', (t) => {
   const root = repo(t, { 'AGENTS.md': 'ok', 'CLAUDE.md': '@AGENTS.md\n@docs/gone.md\n' });
   assert.deepEqual(lint(root).findings.map((f) => f.line), [2]);
