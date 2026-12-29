@@ -8,7 +8,8 @@ const isInstructionFile = (rel) =>
   ROOT_NAMES.has(path.posix.basename(rel)) ||
   /(^|\/)\.github\/copilot-instructions\.md$/.test(rel) ||
   /(^|\/)\.github\/instructions\/.+\.instructions\.md$/.test(rel) ||
-  /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel);
+  /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel) ||
+  /(^|\/)\.claude\/rules\/.+\.md$/.test(rel);
 
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
@@ -20,11 +21,11 @@ const scopeOf = (rel) => {
 /** Files limited to certain globs may legitimately differ from repo-wide ones. */
 const isGlobScoped = (text) => {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
-  const value = /^(?:globs|applyTo):[ \t]*(.*)$/m.exec(frontmatter);
+  const value = /^(?:globs|applyTo|paths):[ \t]*(.*)$/m.exec(frontmatter);
   if (!value) return false;
   const glob = value[1].replace(/["']/g, '').trim();
   if (glob === '**' || glob === '**/*' || glob === '*') return false;
-  return glob !== '' || /^(?:globs|applyTo):[ \t]*\r?\n[ \t]*-/m.test(frontmatter);
+  return glob !== '' || /^(?:globs|applyTo|paths):[ \t]*\r?\n[ \t]*-/m.test(frontmatter);
 };
 
 export function discover(root, ignore = []) {

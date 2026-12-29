@@ -152,6 +152,29 @@ test('does not compare files with different scopes', (t) => {
   assert.deepEqual(lint(root).findings.map((f) => f.file), ['AGENTS.md']);
 });
 
+test('reads .claude/rules, and does not compare rules limited to paths or a language', (t) => {
+  const accepted = repo(t, {
+    'AGENTS.md': 'Use pnpm.\nIndent with 2 spaces.',
+    'src/a.js': '',
+    '.claude/rules/list.md': '---\npaths:\n  - "legacy/**"\n---\nUse yarn.\nUse tabs.',
+    '.claude/rules/inline.md': '---\npaths: ["old/**"]\n---\nUse tabs.',
+    '.claude/rules/backend/python.md': 'Indent with 4 spaces.',
+    '.claude/rules/same.md': 'Use pnpm. Edit `src/a.js`.',
+    '.claude/commands/fix.md': 'Use yarn.',
+    'pkg/.claude/rules/style.md': 'Use tabs.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, { 'AGENTS.md': 'Use pnpm.', '.claude/rules/web/setup.md': 'Use yarn.\nSee `src/gone.js`.' });
+  assert.deepEqual(lint(reported).findings.map((f) => [f.file, f.rule]).sort(), [['.claude/rules/web/setup.md', 'missing-path'], ['AGENTS.md', 'conflicting-tools']]);
+});
+
+test('accepts example links in inline code, numbered placeholders and scripts that start with "test"', (t) => {
+  const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md`. Run `yarn test:unit`.' });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, { 'package.json': '{}', 'AGENTS.md': '[`code`](gone.md)\n`yarn test`\n`yarn test --watch`\n' });
+  assert.deepEqual(lint(reported).findings.map((f) => [f.rule, f.line]), [['missing-path', 1], ['missing-script', 2], ['missing-script', 3]]);
+});
+
 test('supports ignore comments, ignored paths and disabled rules', (t) => {
   const root = repo(t, { 'AGENTS.md': '<!-- agentdrift-ignore-next-line -->\n`a/gone.js`\n', 'x/AGENTS.md': '`b/gone.js`' });
   assert.deepEqual(rules(root), ['missing-path']);

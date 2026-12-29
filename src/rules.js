@@ -15,6 +15,9 @@ const LOCKFILES = { 'package-lock.json': 'npm', 'pnpm-lock.yaml': 'pnpm', 'yarn.
 const GENERATED = /(^|\/)(node_modules|dist|build|out|coverage|target|\.next|\.venv|venv|tmp)(\/|$)|(^|\/)\.env/;
 const LANGUAGE = /\b(python|yaml|go|golang|makefiles?|rust|java|json|html|css|sql|c\+\+|c#|php|ruby|kotlin|swift)\b/i;
 
+/** `.claude/rules/python.md` is about one language even when its lines do not say so. */
+const isLanguageRule = (rel) => /(^|\/)\.(?:claude|cursor)\/rules\//.test(rel) && LANGUAGE.test(rel.split('/rules/').pop());
+
 const matches = (text, regex) => [...text.matchAll(regex)].map((m) => m[1].toLowerCase());
 
 const PM_COMMAND = /(?:^|[\s;&|(])(npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|run|test|dev|build|lint)\b(?!.*\s(?:-g|--global)\b)/g;
@@ -120,7 +123,8 @@ function suggest(target, paths) {
 function checkPaths(doc, line, root, paths, missing) {
   if (line.code || OPTIONAL.test(line.text)) return;
   const candidates = new Map(); // path -> severity
-  for (const m of line.text.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {
+  // `[text](url)` inside inline code shows the syntax; [`code`](file.md) is a link.
+  for (const m of line.text.replace(/`[^`]+`/g, '').matchAll(/\]\(\s*<?([^)\s>]+)/g)) {
     if (!/^(?:[a-z][a-z\d+.-]*:|#|\/\/)/i.test(m[1])) candidates.set(m[1], 'error');
   }
   for (const code of line.inline) {
@@ -142,7 +146,7 @@ function checkPaths(doc, line, root, paths, missing) {
     if (severity === 'warning' && absent.includes(candidate)) continue;
     let target = candidate.replace(/[#?].*$/, '').replace(/:\d+$/, '');
     try { target = decodeURIComponent(target); } catch { /* keep the literal text */ }
-    if (!target || /[*{}<>$]|\.{3}/.test(target) || GENERATED.test(target)) continue;
+    if (!target || /[*{}<>$]|\.{3}|NNN/.test(target) || GENERATED.test(target)) continue;
     const options = target.startsWith('/') ? [path.join(root, target)] : [path.resolve(root, doc.dir, target), path.resolve(root, doc.scope, target), path.resolve(root, target)];
     const inside = options.filter((p) => !path.relative(root, p).startsWith('..'));
     if (!inside.length || inside.some(existsAsModule)) continue;
@@ -161,7 +165,7 @@ function checkScripts(doc, line, project, report) {
   for (const command of line.commands) {
     for (const part of command.split(/&&|\|\||;|\|/)) {
       const text = part.trim();
-      const script = /^(npm|pnpm|yarn|bun)\s+(?:run\s+([\w:.\/-]+)|(test)\b)/.exec(text);
+      const script = /^(npm|pnpm|yarn|bun)\s+(?:run\s+([\w:.\/-]+)|(test)(?![\w:.\/-]))/.exec(text);
       if (script && project.hasPackage) {
         const name = script[2] ?? script[3];
         const builtin = script[1] === 'bun' && (script[3] || /[./]/.test(name));
@@ -199,7 +203,7 @@ export function check(root, found) {
   const stances = []; // { doc, topic, values: Map<value, line> }
 
   for (const doc of found.docs) {
-    const byTopic = new Map(TOPICS.map((topic) => [topic, new Map()]));
+    const byTopic = new Map(TOPICS.filter((topic) => topic.rule !== 'conflicting-style' || !isLanguageRule(doc.rel)).map((topic) => [topic, new Map()]));
     for (const line of parse(doc.text)) {
       for (const file of generatedPaths(line)) generated.add(file);
       checkPaths(doc, line, root, found.paths, missing);
