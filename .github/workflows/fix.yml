@@ -1,0 +1,97 @@
+name: Fix agent
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: fix-agent
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.propose.outputs.number }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: propose
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "GEMINI_API_KEY is not set, nothing to do"; exit 0; fi
+          # Oldest bug or false positive reported by a person, without an earlier attempt.
+          gh issue list --state open --limit 50 --json number,title,body,labels,author > "$RUNNER_TEMP/issues.json"
+          for number in $(jq -r '[.[] | select(.author.is_bot | not) | select(any(.labels[]; .name == "bug" or .name == "false-positive"))] | sort_by(.number)[].number' "$RUNNER_TEMP/issues.json"); do
+            [ "$(gh pr list --state all --head "agent/issue-$number" --json number --jq length)" = 0 ] || continue
+            jq ".[] | select(.number == $number)" "$RUNNER_TEMP/issues.json" > "$RUNNER_TEMP/issue.json"
+            node scripts/fix-agent.js "$RUNNER_TEMP/issue.json" "$RUNNER_TEMP/pr.md"
+            [ -f "$RUNNER_TEMP/pr.md" ] || continue
+            git diff > "$RUNNER_TEMP/fix.patch"
+            echo "number=$number" >> "$GITHUB_OUTPUT"
+            break
+          done
+      - if: steps.propose.outputs.number
+        uses: actions/upload-artifact@v7
+        with:
+          name: fix
+          path: |
+            ${{ runner.temp }}/fix.patch
+            ${{ runner.temp }}/pr.md
+  # Runs code written by the model, so it gets no secrets and cannot write anything.
+  verify:
+    needs: propose
+    if: needs.propose.outputs.number
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix
+      - run: |
+          git apply "$RUNNER_TEMP/fix/fix.patch"
+          npm test
+          npm run check
+          git checkout -q -- src
+          if npm test; then echo "::error::The new test passes without the fix"; exit 1; fi
+  open:
+    needs: [propose, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ needs.propose.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: fix
+          path: ${{ runner.temp }}/fix
+      - run: |
+          git apply "$RUNNER_TEMP/fix/fix.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -qc "agent/issue-$NUMBER"
+          git commit -qam "Propose a fix for issue $NUMBER"
+          git push -q origin "agent/issue-$NUMBER"
+          gh pr create --head "agent/issue-$NUMBER" --title "Proposed fix for issue $NUMBER" --body-file "$RUNNER_TEMP/fix/pr.md"
