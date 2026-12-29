@@ -9,12 +9,13 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.github\/copilot-instructions\.md$/.test(rel) ||
   /(^|\/)\.github\/instructions\/.+\.instructions\.md$/.test(rel) ||
   /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel) ||
-  /(^|\/)\.claude\/rules\/.+\.md$/.test(rel);
+  /(^|\/)\.claude\/rules\/.+\.md$/.test(rel) ||
+  /(^|\/)\.(?:clinerules|cline\/rules)\/[^/]+\.md$/.test(rel); // subdirectories hold workflows and skills
 
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude)(\/.*)?$/, '');
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline)(\/.*)?$/, '');
   return scope === '' ? '.' : scope;
 };
 

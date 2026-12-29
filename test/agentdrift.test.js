@@ -168,6 +168,23 @@ test('reads .claude/rules, and does not compare rules limited to paths or a lang
   assert.deepEqual(lint(reported).findings.map((f) => [f.file, f.rule]).sort(), [['.claude/rules/web/setup.md', 'missing-path'], ['AGENTS.md', 'conflicting-tools']]);
 });
 
+test('reads Cline rules, but not workflows, skills, or rules limited to paths or a language', (t) => {
+  const accepted = repo(t, {
+    'AGENTS.md': 'Use pnpm.\nIndent with 2 spaces.',
+    'src/a.js': '',
+    '.clinerules/scoped.md': '---\npaths:\n  - "legacy/**"\n---\nUse yarn.\nUse tabs.',
+    '.clinerules/off.md': '---\npaths: []\n---\nUse yarn.',
+    '.clinerules/python.md': 'Indent with 4 spaces.',
+    '.clinerules/workflows/release.md': 'Use yarn.',
+    '.clinerules/skills/x/SKILL.md': 'Use yarn. See `src/gone.js`.',
+    '.cline/rules/same.md': 'Use pnpm. Edit `src/a.js`.',
+    'pkg/.clinerules/style.md': 'Use tabs.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, { 'AGENTS.md': 'Use pnpm.', '.clinerules/setup.md': 'Use yarn.', '.cline/rules/paths.md': 'See `src/gone.js`.' });
+  assert.deepEqual(lint(reported).findings.map((f) => [f.file, f.rule]).sort(), [['.cline/rules/paths.md', 'missing-path'], ['AGENTS.md', 'conflicting-tools']]);
+});
+
 test('accepts example links in inline code, numbered placeholders and scripts that start with "test"', (t) => {
   const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md`. Run `yarn test:unit`.' });
   assert.deepEqual(lint(accepted).findings, []);
