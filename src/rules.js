@@ -85,6 +85,12 @@ const OPTIONAL = /\(if (?:present|available|defined|it exists|they exist|any)\)/
 const generatedPaths = (line) =>
   line.code ? [] : [...line.text.matchAll(/`([^`]+)`\s+(?:is|are)\s+(?:auto-?|automatically\s+)?generated\b/gi)].map((m) => m[1].trim());
 
+/** "`old.js` no longer exists", "there is no `src/index.ts`": the line itself says the path is absent. */
+const absentPaths = (line) => [
+  ...line.text.matchAll(/`([^`]+)`\s+(?:does not exist|doesn['’]t exist|no longer exists|would (?:point (?:at|to)|resolve to|lead to) nothing)\b/gi),
+  ...line.text.matchAll(/\bthere (?:is|['’]s) no(?: longer an?)?\s+`([^`]+)`/gi),
+].map((m) => m[1].trim());
+
 const list = (values) => [...values].join(' and ');
 
 /** Paths git ignores are usually generated, so their absence means nothing. */
@@ -125,7 +131,9 @@ function checkPaths(doc, line, root, paths, missing) {
     const prose = line.text.replace(/`[^`]*`/g, '');
     for (const m of prose.matchAll(/(?:^|\s)@((?:\.{1,2}\/)?[\w-][\w./-]*\.md)\b/g)) candidates.set(m[1], 'error');
   }
+  const absent = absentPaths(line);
   for (const [candidate, severity] of candidates) {
+    if (severity === 'warning' && absent.includes(candidate)) continue;
     let target = candidate.replace(/[#?].*$/, '').replace(/:\d+$/, '');
     try { target = decodeURIComponent(target); } catch { /* keep the literal text */ }
     if (!target || /[*{}<>$]|\.{3}/.test(target) || GENERATED.test(target)) continue;

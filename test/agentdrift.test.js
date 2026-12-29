@@ -80,6 +80,22 @@ test('accepts paths and scripts that the text calls generated or optional', (t) 
   assert.deepEqual(rules(reported), ['missing-path', 'missing-path', 'missing-script', 'missing-path']);
 });
 
+test('accepts paths that the line says are absent', (t) => {
+  const accepted = repo(t, {
+    'AGENTS.md': '- Links resolve against `src/`, so `../cli.md` would point at nothing.\n- `src/old.js` no longer exists.\n- There is no `src/index.ts`; import the module directly.\n- If `config/local.json` does not exist, create it.\n',
+    'src/a.js': '',
+    'docs/AGENTS.md': 'A link to `../cli.md` breaks; `../cli.md` would point at nothing on GitHub.\n',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, {
+    'AGENTS.md': '- `src/old.js` no longer exists; use `src/new.js`.\n- See `src/old.js`.\n- There is no need to edit `src/gen.js`.\n- [old](old.md) no longer exists.\n',
+    'src/a.js': '',
+  });
+  const { findings } = lint(reported);
+  assert.deepEqual(findings.map((f) => f.line), [1, 2, 3, 4]);
+  assert.match(findings[0].message, /src\/new\.js/);
+});
+
 test('checks CLAUDE.md imports', (t) => {
   const root = repo(t, { 'AGENTS.md': 'ok', 'CLAUDE.md': '@AGENTS.md\n@docs/gone.md\n' });
   assert.deepEqual(lint(root).findings.map((f) => f.line), [2]);
