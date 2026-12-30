@@ -39,7 +39,7 @@ Errors fail the run. Warnings do so only with `--strict`. Run with `--help` for 
 | `conflicting-tools` | Files that name different package managers or test runners |
 | `conflicting-style` | Files that disagree on indentation, quotes or semicolons (warning) |
 
-Files it reads: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.claude/rules/*.md`, `.clinerules/*.md`, `.cline/rules/*.md`, `.cursor/rules/*.mdc`, `.devin/rules/*.md`, `.devin/global_rules.md`, `.windsurf/rules/*.md`, `.kiro/steering/*.md`, `.github/copilot-instructions.md` and `.github/instructions/*.instructions.md`.
+Files it reads: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.claude/rules/*.md`, `.augment/rules/*.md`, `.continue/rules/*.md`, `.clinerules/*.md`, `.cline/rules/*.md`, `.cursor/rules/*.mdc`, `.devin/rules/*.md`, `.devin/global_rules.md`, `.windsurf/rules/*.md`, `.kiro/steering/*.md`, `.github/copilot-instructions.md` and `.github/instructions/*.instructions.md`.
 
 Only files that cover the same directory are compared. A nested `AGENTS.md`, or a rule limited to certain globs or loaded only on demand, may differ on purpose.
 

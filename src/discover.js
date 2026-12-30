@@ -9,7 +9,7 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.github\/copilot-instructions\.md$/.test(rel) ||
   /(^|\/)\.github\/instructions\/.+\.instructions\.md$/.test(rel) ||
   /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel) ||
-  /(^|\/)\.claude\/rules\/.+\.md$/.test(rel) ||
+  /(^|\/)\.(?:claude|augment|continue)\/rules\/.+\.md$/.test(rel) ||
   /(^|\/)\.(?:devin|windsurf)\/rules\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.devin\/global_rules\.md$/.test(rel) ||
   /(^|\/)\.kiro\/steering\/[^/]+\.md$/.test(rel) ||
@@ -18,7 +18,7 @@ const isInstructionFile = (rel) =>
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro)(\/.*)?$/, '');
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue)(\/.*)?$/, '');
   return scope === '' ? '.' : scope;
 };
 
@@ -27,11 +27,14 @@ const isScoped = (text) => {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
   if (/^trigger:[ \t]*["']?(?:manual|model_decision|agent)\b/m.test(frontmatter)) return true; // Devin and Windsurf
   if (/^inclusion:[ \t]*["']?(?:fileMatch|manual|auto)\b/m.test(frontmatter)) return true; // Kiro
+  if (/^type:[ \t]*["']?(?:agent_requested|manual)\b/m.test(frontmatter)) return true; // Augment
+  if (/^regex:/m.test(frontmatter)) return true; // Continue
+  const onDemand = /^alwaysApply:[ \t]*["']?false\b/m.test(frontmatter); // Cursor and Continue
   const value = /^(?:globs|applyTo|paths):[ \t]*(.*)$/m.exec(frontmatter);
-  if (!value) return false;
+  if (!value) return onDemand;
   const glob = value[1].replace(/["']/g, '').trim();
   if (glob === '**' || glob === '**/*' || glob === '*') return false;
-  return glob !== '' || /^(?:globs|applyTo|paths):[ \t]*\r?\n[ \t]*-/m.test(frontmatter);
+  return onDemand || glob !== '' || /^(?:globs|applyTo|paths):[ \t]*\r?\n[ \t]*-/m.test(frontmatter);
 };
 
 export function discover(root, ignore = []) {

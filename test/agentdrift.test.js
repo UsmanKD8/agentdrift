@@ -233,6 +233,32 @@ test('reads Kiro steering files, but does not compare files that are not always 
   ]);
 });
 
+test('does not compare Cursor, Continue and Augment rules that load only on demand', (t) => {
+  const accepted = repo(t, {
+    'src/a.js': '',
+    'AGENTS.md': 'Use pnpm. Use 2 spaces.',
+    '.cursor/rules/agent.mdc': '---\ndescription: legacy app\nglobs:\nalwaysApply: false\n---\nUse yarn.',
+    '.cursor/rules/manual.mdc': '---\nalwaysApply: false\n---\nUse tabs.',
+    '.continue/rules/01-general.md': '---\nname: General\n---\nUse pnpm. Edit `src/a.js`.',
+    '.continue/rules/agent.md': '---\nalwaysApply: false\ndescription: x\n---\nUse yarn.',
+    '.continue/rules/regex.md': '---\nregex: "^import"\n---\nUse tabs.',
+    '.continue/rules/python.md': 'Use 4 spaces.',
+    '.augment/rules/agent.md': '---\ntype: agent_requested\ndescription: x\n---\nUse yarn.',
+    '.augment/rules/web/manual.md': '---\ntype: manual\n---\nUse tabs.',
+    '.augment/notes.md': 'Use yarn. See `src/gone.js`.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  for (const [name, text] of [
+    ['.cursor/rules/a.mdc', '---\nalwaysApply: true\n---\nUse yarn.'],
+    ['.cursor/rules/a.mdc', '---\nglobs: "**/*"\nalwaysApply: false\n---\nUse yarn.'],
+    ['.continue/rules/a.md', '---\nname: A\n---\nUse yarn.'],
+    ['.augment/rules/web/a.md', '---\ntype: always_apply\n---\nUse yarn.'],
+  ]) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: text })), ['conflicting-tools'], name + text);
+  }
+  assert.deepEqual(rules(repo(t, { '.augment/rules/a.md': '---\ntype: manual\n---\nSee `src/gone.js`.' })), ['missing-path']);
+});
+
 test('accepts example links in inline code, numbered placeholders and scripts that start with "test"', (t) => {
   const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md`. Run `yarn test:unit`.' });
   assert.deepEqual(lint(accepted).findings, []);
