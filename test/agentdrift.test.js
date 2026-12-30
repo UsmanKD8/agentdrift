@@ -130,6 +130,32 @@ test('reports a package manager that differs from the lockfile', (t) => {
   assert.deepEqual(rules(root), ['lockfile-mismatch']);
 });
 
+test('reports a Python package manager that differs from the lockfile', (t) => {
+  const reported = [
+    ['uv.lock', 'Run `poetry install`.'],
+    ['uv.lock', '```sh\npipenv run pytest\n```'],
+    ['poetry.lock', 'Run `uv sync`.'],
+    ['Pipfile.lock', 'Add packages with `uv add`.'],
+  ];
+  for (const [lock, text] of reported) {
+    assert.deepEqual(rules(repo(t, { [lock]: '', 'AGENTS.md': text })), ['lockfile-mismatch'], `${lock}: ${text}`);
+  }
+  const accepted = [
+    ['uv.lock', 'Run `uv sync`, then `uv run pytest`.'],
+    ['uv.lock', 'Use `uv sync`, not `poetry install`.'],
+    ['uv.lock', 'We moved from `poetry install` to `uv sync`.'],
+    ['uv.lock', 'Poetry is a build backend here. Run `pip install -e .`.'],
+    ['poetry.lock', 'Run `uv run script.py` or `uv pip install ruff`.'],
+    ['poetry.lock', 'Install the tool with `uv tool install ruff`.'],
+    ['package-lock.json', 'Run `poetry install`.'],
+    ['backend/uv.lock', 'Run `poetry install`.'],
+  ];
+  for (const [lock, text] of accepted) {
+    assert.deepEqual(rules(repo(t, { [lock]: '', 'AGENTS.md': text })), [], `${lock}: ${text}`);
+  }
+  assert.deepEqual(rules(repo(t, { 'uv.lock': '', 'poetry.lock': '', 'AGENTS.md': 'Run `poetry install`.' })), []);
+});
+
 test('reports conflicts between files and points at both places', (t) => {
   const root = repo(t, { 'AGENTS.md': 'Use pnpm.\nUse single quotes.', 'CLAUDE.md': '\nUse yarn.\nUse double quotes.' });
   const { findings } = lint(root);

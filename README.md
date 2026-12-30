@@ -35,7 +35,7 @@ Errors fail the run. Warnings do so only with `--strict`. Run with `--help` for 
 | --- | --- |
 | `missing-path` | Links and `@file.md` imports that do not exist, and inline code paths (warning) |
 | `missing-script` | `npm run` scripts and `make` targets that are not defined |
-| `lockfile-mismatch` | A package manager that differs from the lockfile |
+| `lockfile-mismatch` | A JavaScript or Python package manager that differs from the lockfile |
 | `conflicting-tools` | Files that name different package managers or test runners |
 | `conflicting-style` | Files that disagree on indentation, quotes or semicolons (warning) |
 

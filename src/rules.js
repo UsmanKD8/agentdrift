@@ -12,6 +12,7 @@ export const RULES = {
 };
 
 const LOCKFILES = { 'package-lock.json': 'npm', 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun' };
+const PYTHON_LOCKFILES = { 'uv.lock': 'uv', 'poetry.lock': 'poetry', 'Pipfile.lock': 'pipenv' };
 const GENERATED = /(^|\/)(node_modules|dist|build|out|coverage|target|\.next|\.venv|venv|tmp)(\/|$)|(^|\/)\.env/;
 const LANGUAGE = /\b(python|yaml|go|golang|makefiles?|rust|java|json|html|css|sql|c\+\+|c#|php|ruby|kotlin|swift)\b/i;
 
@@ -27,6 +28,7 @@ const TOPICS = [
   {
     name: 'package manager',
     rule: 'conflicting-tools',
+    lockfiles: LOCKFILES,
     values: (line, prose) => [
       ...matches(line.code ? line.commands[0] : prose, PM_COMMAND),
       ...(line.code ? [] : matches(prose, /\b(?:use|using|prefer|with|via)\s+(npm|pnpm|yarn|bun)\b/gi)),
@@ -35,6 +37,8 @@ const TOPICS = [
   {
     name: 'Python package manager',
     rule: 'conflicting-tools',
+    lockfiles: PYTHON_LOCKFILES,
+    ignoresLockfile: /\buv\s+(?:run|pip|install)\b/, // these also work next to another manager's lockfile
     values: (line, prose) =>
       matches(line.code ? line.commands[0] : prose, /(?:^|[\s;&|(])(poetry|pipenv|uv)\s+(?:install|add|run|sync|pip)\b/g),
   },
@@ -223,10 +227,12 @@ export function check(root, found) {
   }
 
   for (const { doc, topic, values } of stances) {
-    if (topic.name !== 'package manager') continue;
-    const locks = Object.entries(LOCKFILES).filter(([file]) => fs.existsSync(path.join(root, doc.scope, file)));
+    if (!topic.lockfiles) continue;
+    const locks = Object.entries(topic.lockfiles).filter(([file]) => fs.existsSync(path.join(root, doc.scope, file)));
     if (locks.length && !locks.some(([, manager]) => values.has(manager))) {
-      const [[value, line]] = values;
+      const mismatch = [...values].find(([, line]) => !topic.ignoresLockfile?.test(line.text));
+      if (!mismatch) continue;
+      const [value, line] = mismatch;
       report('lockfile-mismatch', 'error', doc, line, `uses ${value}, but the repository has ${list(locks.map(([file]) => file))}`);
     }
   }
