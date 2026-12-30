@@ -10,18 +10,21 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.github\/instructions\/.+\.instructions\.md$/.test(rel) ||
   /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel) ||
   /(^|\/)\.claude\/rules\/.+\.md$/.test(rel) ||
+  /(^|\/)\.(?:devin|windsurf)\/rules\/[^/]+\.md$/.test(rel) ||
+  /(^|\/)\.devin\/global_rules\.md$/.test(rel) ||
   /(^|\/)\.(?:clinerules|cline\/rules)\/[^/]+\.md$/.test(rel); // subdirectories hold workflows and skills
 
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline)(\/.*)?$/, '');
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf)(\/.*)?$/, '');
   return scope === '' ? '.' : scope;
 };
 
-/** Files limited to certain globs may legitimately differ from repo-wide ones. */
-const isGlobScoped = (text) => {
+/** Files limited to certain globs, or loaded only on demand, may legitimately differ from repo-wide ones. */
+const isScoped = (text) => {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+  if (/^trigger:[ \t]*["']?(?:manual|model_decision|agent)\b/m.test(frontmatter)) return true; // Devin and Windsurf
   const value = /^(?:globs|applyTo|paths):[ \t]*(.*)$/m.exec(frontmatter);
   if (!value) return false;
   const glob = value[1].replace(/["']/g, '').trim();
@@ -48,7 +51,7 @@ export function discover(root, ignore = []) {
         if (seen.has(real)) continue; // CLAUDE.md symlinked to AGENTS.md
         seen.add(real);
         const text = fs.readFileSync(full, 'utf8');
-        found.docs.push({ rel, text, dir: path.posix.dirname(rel), scope: scopeOf(rel), globScoped: isGlobScoped(text) });
+        found.docs.push({ rel, text, dir: path.posix.dirname(rel), scope: scopeOf(rel), scoped: isScoped(text) });
       } else if (entry.isFile() && entry.name === 'package.json') {
         try {
           found.packages.push(JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, '')));

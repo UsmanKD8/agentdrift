@@ -185,6 +185,31 @@ test('reads Cline rules, but not workflows, skills, or rules limited to paths or
   assert.deepEqual(lint(reported).findings.map((f) => [f.file, f.rule]).sort(), [['.cline/rules/paths.md', 'missing-path'], ['AGENTS.md', 'conflicting-tools']]);
 });
 
+test('reads Devin and Windsurf rules, but does not compare rules that are not always on', (t) => {
+  const accepted = repo(t, {
+    'AGENTS.md': 'Use pnpm.\nIndent with 2 spaces.',
+    'src/a.js': '',
+    '.windsurf/rules/glob.md': '---\ntrigger: glob\nglobs: legacy/**\n---\nUse yarn.',
+    '.windsurf/rules/manual.md': '---\ntrigger: manual\n---\nUse yarn.',
+    '.windsurf/rules/python.md': 'Indent with 4 spaces.',
+    '.windsurf/workflows/release.md': 'Use yarn. See `src/gone.js`.',
+    '.devin/rules/decided.md': '---\ndescription: x\ntrigger: model_decision\n---\nUse tabs.',
+    '.devin/rules/same.md': '---\ntrigger: always_on\n---\nUse pnpm. Edit `src/a.js`.',
+    '.devin/skills/x/SKILL.md': 'Use yarn.',
+    'pkg/.windsurf/rules/style.md': 'Use tabs.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    '.devin/global_rules.md': 'See `src/gone.js`.',
+    '.devin/rules/manual.md': '---\ntrigger: manual\n---\nSee `src/gone.js`.',
+    '.windsurf/rules/setup.md': '---\ntrigger: always_on\n---\nUse yarn.',
+  });
+  assert.deepEqual(lint(reported).findings.map((f) => [f.file, f.rule]).sort(), [
+    ['.devin/global_rules.md', 'missing-path'], ['.devin/rules/manual.md', 'missing-path'], ['AGENTS.md', 'conflicting-tools'],
+  ]);
+});
+
 test('accepts example links in inline code, numbered placeholders and scripts that start with "test"', (t) => {
   const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md`. Run `yarn test:unit`.' });
   assert.deepEqual(lint(accepted).findings, []);
