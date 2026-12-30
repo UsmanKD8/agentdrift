@@ -12,12 +12,13 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.claude\/rules\/.+\.md$/.test(rel) ||
   /(^|\/)\.(?:devin|windsurf)\/rules\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.devin\/global_rules\.md$/.test(rel) ||
+  /(^|\/)\.kiro\/steering\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.(?:clinerules|cline\/rules)\/[^/]+\.md$/.test(rel); // subdirectories hold workflows and skills
 
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf)(\/.*)?$/, '');
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro)(\/.*)?$/, '');
   return scope === '' ? '.' : scope;
 };
 
@@ -25,6 +26,7 @@ const scopeOf = (rel) => {
 const isScoped = (text) => {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
   if (/^trigger:[ \t]*["']?(?:manual|model_decision|agent)\b/m.test(frontmatter)) return true; // Devin and Windsurf
+  if (/^inclusion:[ \t]*["']?(?:fileMatch|manual|auto)\b/m.test(frontmatter)) return true; // Kiro
   const value = /^(?:globs|applyTo|paths):[ \t]*(.*)$/m.exec(frontmatter);
   if (!value) return false;
   const glob = value[1].replace(/["']/g, '').trim();

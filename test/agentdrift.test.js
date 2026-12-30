@@ -210,6 +210,29 @@ test('reads Devin and Windsurf rules, but does not compare rules that are not al
   ]);
 });
 
+test('reads Kiro steering files, but does not compare files that are not always included', (t) => {
+  const accepted = repo(t, {
+    'src/a.js': '',
+    'AGENTS.md': 'Use pnpm. Use 2 spaces.',
+    '.kiro/steering/tech.md': 'Use pnpm. Edit `src/a.js`.',
+    '.kiro/steering/always.md': '---\ninclusion: always\n---\nUse 2 spaces.',
+    '.kiro/steering/match.md': '---\ninclusion: fileMatch\nfileMatchPattern: "legacy/**"\n---\nUse yarn.',
+    '.kiro/steering/manual.md': '---\ninclusion: manual\n---\nUse yarn.',
+    '.kiro/steering/auto.md': '---\ninclusion: auto\nname: x\ndescription: y\n---\nUse tabs.',
+    '.kiro/steering/python.md': 'Use 4 spaces.',
+    '.kiro/specs/x/tasks.md': 'Use yarn. Create `src/new.js`.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  const reported = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    '.kiro/steering/manual.md': '---\ninclusion: manual\n---\nSee `src/gone.js`.',
+    '.kiro/steering/tech.md': '---\ninclusion: always\n---\nUse yarn.',
+  });
+  assert.deepEqual(lint(reported).findings.map((f) => [f.file, f.rule]).sort(), [
+    ['.kiro/steering/manual.md', 'missing-path'], ['AGENTS.md', 'conflicting-tools'],
+  ]);
+});
+
 test('accepts example links in inline code, numbered placeholders and scripts that start with "test"', (t) => {
   const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md`. Run `yarn test:unit`.' });
   assert.deepEqual(lint(accepted).findings, []);
