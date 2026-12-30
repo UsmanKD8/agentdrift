@@ -233,6 +233,26 @@ test('reads Kiro steering files, but does not compare files that are not always 
   ]);
 });
 
+test('reads Junie and Amazon Q rules as repository-wide instructions', (t) => {
+  const accepted = repo(t, {
+    'src/a.js': '',
+    'AGENTS.md': 'Use pnpm. Use 2 spaces.',
+    '.junie/AGENTS.md': 'Use pnpm. Edit `src/a.js`. See [code](../src/a.js).',
+    '.junie/playbook.md': 'Use 2 spaces.',
+    '.junie/rules/python.md': 'Use 4 spaces.',
+    '.junie/guidelines/python.md': 'Use 4 spaces.',
+    '.junie/plans/old.md': 'Use yarn. Create `src/new.js`.',
+    '.amazonq/rules/general.md': 'Use pnpm. Edit `src/a.js`.',
+    '.amazonq/rules/python.md': 'Use 4 spaces.',
+    '.amazonq/prompts/x.md': 'Use yarn. Create `src/new.js`.',
+    'docs/guidelines/style.md': 'Use yarn.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  for (const name of ['.junie/AGENTS.md', '.junie/playbook.md', '.junie/rules/a.md', '.junie/guidelines.md', '.junie/guidelines/a.md', '.amazonq/rules/a.md']) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: 'Use yarn. See `src/gone.js`.' })).sort(), ['conflicting-tools', 'missing-path'], name);
+  }
+});
+
 test('does not compare Cursor, Continue and Augment rules that load only on demand', (t) => {
   const accepted = repo(t, {
     'src/a.js': '',

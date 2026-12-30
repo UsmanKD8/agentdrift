@@ -12,13 +12,15 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.(?:claude|augment|continue)\/rules\/.+\.md$/.test(rel) ||
   /(^|\/)\.(?:devin|windsurf)\/rules\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.devin\/global_rules\.md$/.test(rel) ||
+  /(^|\/)\.junie\/(?:guidelines|playbook|(?:guidelines|rules)\/[^/]+)\.md$/.test(rel) ||
+  /(^|\/)\.amazonq\/rules\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.kiro\/steering\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.(?:clinerules|cline\/rules)\/[^/]+\.md$/.test(rel); // subdirectories hold workflows and skills
 
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue)(\/.*)?$/, '');
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue|junie|amazonq)(\/.*)?$/, '');
   return scope === '' ? '.' : scope;
 };
 
