@@ -17,7 +17,7 @@ const GENERATED = /(^|\/)(node_modules|dist|build|out|coverage|target|\.next|\.v
 const LANGUAGE = /\b(python|yaml|go|golang|makefiles?|rust|java|json|html|css|sql|c\+\+|c#|php|ruby|kotlin|swift)\b/i;
 
 /** `.claude/rules/python.md` is about one language even when its lines do not say so. */
-const isLanguageRule = (rel) => /(^|\/)\.(?:(?:claude|cursor|cline|devin|windsurf|augment|continue|junie|amazonq|agents?)\/rules|junie\/guidelines|kiro\/steering|clinerules)\//.test(rel) && LANGUAGE.test(rel.split(/\/rules\/|\/guidelines\/|\/steering\/|\.clinerules\//).pop());
+const isLanguageRule = (rel) => /(^|\/)\.(?:(?:claude|cursor|cline|devin|windsurf|augment|continue|junie|amazonq|roo|kilocode|agents?)\/rules|junie\/guidelines|kiro\/steering|clinerules)\//.test(rel) && LANGUAGE.test(rel.split(/\/rules\/|\/guidelines\/|\/steering\/|\.clinerules\//).pop());
 
 const matches = (text, regex) => [...text.matchAll(regex)].map((m) => m[1].toLowerCase());
 

@@ -392,3 +392,22 @@ test('reads QWEN.md and WARP.md', (t) => {
   }
   assert.deepEqual(rules(repo(t, { 'QWEN.md': 'See @docs/gone.md.' })), ['missing-path']);
 });
+
+test('reads Roo Code and Kilo Code rules and does not compare rules of one mode', (t) => {
+  const accepted = repo(t, {
+    'src/a.js': '',
+    'AGENTS.md': 'Use pnpm. Use 2 spaces.',
+    '.roo/rules/general.md': 'Use pnpm. Edit `src/a.js`. See [code](../../src/a.js).',
+    '.roo/rules/python.md': 'Use 4 spaces.',
+    '.roo/rules-code/general.md': 'Use yarn.',
+    '.roo/commands/x.md': 'Use yarn. Create `src/new.js`.',
+    '.kilocode/rules/general.md': 'Use pnpm. Edit `src/a.js`.',
+    '.kilocode/rules/python.md': 'Use 4 spaces.',
+    '.kilocode/workflows/x.md': 'Use yarn. Create `src/new.js`.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  for (const name of ['.roo/rules/a.md', '.roo/rules/nested/a.md', '.kilocode/rules/a.md']) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: 'Use yarn. See `src/gone.js`.' })).sort(), ['conflicting-tools', 'missing-path'], name);
+  }
+  assert.deepEqual(rules(repo(t, { '.roo/rules-code/a.md': 'See `src/gone.js`.' })), ['missing-path']);
+});
