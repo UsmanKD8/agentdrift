@@ -306,7 +306,7 @@ test('does not compare Cursor, Continue and Augment rules that load only on dema
 });
 
 test('accepts example links in inline code, numbered placeholders and scripts that start with "test"', (t) => {
-  const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md`. Run `yarn test:unit`.' });
+  const accepted = repo(t, { 'package.json': '{"scripts":{"test:unit":"x"}}', 'AGENTS.md': 'Write `[text](url)`. Name it `docs/adr/NNNN-title.md` or `src/xxx_service.rs`. Run `yarn test:unit`.' });
   assert.deepEqual(lint(accepted).findings, []);
   const reported = repo(t, { 'package.json': '{}', 'AGENTS.md': '[`code`](gone.md)\n`yarn test`\n`yarn test --watch`\n' });
   assert.deepEqual(lint(reported).findings.map((f) => [f.rule, f.line]), [['missing-path', 1], ['missing-script', 2], ['missing-script', 3]]);
@@ -353,4 +353,26 @@ test('CLI exit codes and formats', (t) => {
   assert.equal(run(path.join(bad, 'missing')).status, 2);
   assert.equal(JSON.parse(run(bad, '--format', 'json').stdout).findings.length, 1);
   assert.match(run(bad, '--format', 'github').stdout, /^::error file=AGENTS\.md,line=1,title=agentdrift missing-path::/);
+});
+
+test('reads Antigravity rules and compares only those that are always on', (t) => {
+  const always = '---\ntrigger: always_on\n---\n';
+  const accepted = repo(t, {
+    'src/a.js': '',
+    'AGENTS.md': 'Use pnpm. Use 2 spaces.',
+    '.agents/rules/general.md': `${always}Use pnpm. Edit \`src/a.js\`. See [code](../../src/a.js).`,
+    '.agents/rules/python.md': `${always}Use 4 spaces.`,
+    '.agents/rules/manual.md': '---\ntrigger: manual\n---\nUse yarn.',
+    '.agents/rules/model.md': '---\ntrigger: model_decision\ndescription: x\n---\nUse yarn.',
+    '.agents/rules/glob.md': '---\ntrigger: glob\nglob: legacy/**\n---\nUse yarn.',
+    '.agents/rules/discarded.md': 'Use yarn.',
+    '.agents/rules/nested/x.md': `${always}Use yarn. See \`src/gone.js\`.`,
+    '.agents/workflows/x.md': 'Use yarn. Create `src/new.js`.',
+    '.agents/skills/x/AGENTS.md': 'Use yarn.',
+    '.agent/rules/general.md': `${always}Use 2 spaces.`,
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  for (const name of ['.agents/rules/a.md', '.agent/rules/a.md', '.agents/AGENTS.md']) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: `${always}Use yarn. See \`src/gone.js\`.` })).sort(), ['conflicting-tools', 'missing-path'], name);
+  }
 });

@@ -14,19 +14,22 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.devin\/global_rules\.md$/.test(rel) ||
   /(^|\/)\.junie\/(?:guidelines|playbook|(?:guidelines|rules)\/[^/]+)\.md$/.test(rel) ||
   /(^|\/)\.amazonq\/rules\/[^/]+\.md$/.test(rel) ||
+  /(^|\/)\.agents?\/rules\/[^/]+\.md$/.test(rel) || // Antigravity
   /(^|\/)\.kiro\/steering\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.(?:clinerules|cline\/rules)\/[^/]+\.md$/.test(rel); // subdirectories hold workflows and skills
 
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue|junie|amazonq)(\/.*)?$/, '');
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue|junie|amazonq)(\/.*)?$|(^|\/)\.agents?(\/rules)?$/, ''); // `.agents/skills/x` describes only itself
   return scope === '' ? '.' : scope;
 };
 
 /** Files limited to certain globs, or loaded only on demand, may legitimately differ from repo-wide ones. */
-const isScoped = (text) => {
+const isScoped = (rel, text) => {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+  // Antigravity discards a rule without a valid trigger.
+  if (/(^|\/)\.agents?\/rules\//.test(rel)) return !/^trigger:[ \t]*["']?always_on\b/m.test(frontmatter);
   if (/^trigger:[ \t]*["']?(?:manual|model_decision|agent)\b/m.test(frontmatter)) return true; // Devin and Windsurf
   if (/^inclusion:[ \t]*["']?(?:fileMatch|manual|auto)\b/m.test(frontmatter)) return true; // Kiro
   if (/^type:[ \t]*["']?(?:agent_requested|manual)\b/m.test(frontmatter)) return true; // Augment
@@ -58,7 +61,7 @@ export function discover(root, ignore = []) {
         if (seen.has(real)) continue; // CLAUDE.md symlinked to AGENTS.md
         seen.add(real);
         const text = fs.readFileSync(full, 'utf8');
-        found.docs.push({ rel, text, dir: path.posix.dirname(rel), scope: scopeOf(rel), scoped: isScoped(text) });
+        found.docs.push({ rel, text, dir: path.posix.dirname(rel), scope: scopeOf(rel), scoped: isScoped(rel, text) });
       } else if (entry.isFile() && entry.name === 'package.json') {
         try {
           found.packages.push(JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, '')));

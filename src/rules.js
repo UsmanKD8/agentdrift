@@ -17,7 +17,7 @@ const GENERATED = /(^|\/)(node_modules|dist|build|out|coverage|target|\.next|\.v
 const LANGUAGE = /\b(python|yaml|go|golang|makefiles?|rust|java|json|html|css|sql|c\+\+|c#|php|ruby|kotlin|swift)\b/i;
 
 /** `.claude/rules/python.md` is about one language even when its lines do not say so. */
-const isLanguageRule = (rel) => /(^|\/)\.(?:(?:claude|cursor|cline|devin|windsurf|augment|continue|junie|amazonq)\/rules|junie\/guidelines|kiro\/steering|clinerules)\//.test(rel) && LANGUAGE.test(rel.split(/\/rules\/|\/guidelines\/|\/steering\/|\.clinerules\//).pop());
+const isLanguageRule = (rel) => /(^|\/)\.(?:(?:claude|cursor|cline|devin|windsurf|augment|continue|junie|amazonq|agents?)\/rules|junie\/guidelines|kiro\/steering|clinerules)\//.test(rel) && LANGUAGE.test(rel.split(/\/rules\/|\/guidelines\/|\/steering\/|\.clinerules\//).pop());
 
 const matches = (text, regex) => [...text.matchAll(regex)].map((m) => m[1].toLowerCase());
 
@@ -150,7 +150,7 @@ function checkPaths(doc, line, root, paths, missing) {
     if (severity === 'warning' && absent.includes(candidate)) continue;
     let target = candidate.replace(/[#?].*$/, '').replace(/:\d+$/, '');
     try { target = decodeURIComponent(target); } catch { /* keep the literal text */ }
-    if (!target || /[*{}<>$]|\.{3}|NNN/.test(target) || GENERATED.test(target)) continue;
+    if (!target || /[*{}<>$]|\.{3}|NNN|xxx|XXX/.test(target) || GENERATED.test(target)) continue;
     const options = target.startsWith('/') ? [path.join(root, target)] : [path.resolve(root, doc.dir, target), path.resolve(root, doc.scope, target), path.resolve(root, target)];
     const inside = options.filter((p) => !path.relative(root, p).startsWith('..'));
     if (!inside.length || inside.some(existsAsModule)) continue;
