@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'vendor', 'coverage', 'target', '.next', '.venv', 'venv', 'worktrees']);
-const ROOT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.cursorrules', '.windsurfrules']);
+const ROOT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'QWEN.md', 'WARP.md', '.cursorrules', '.windsurfrules']);
 
 const isInstructionFile = (rel) =>
   ROOT_NAMES.has(path.posix.basename(rel)) ||

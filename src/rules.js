@@ -141,7 +141,7 @@ function checkPaths(doc, line, root, paths, missing) {
       if (!candidates.has(code)) candidates.set(code, 'warning'); // prose may name an example or a runtime file
     }
   }
-  if (/^(CLAUDE|GEMINI)\.md$/.test(path.posix.basename(doc.rel))) {
+  if (/^(CLAUDE|GEMINI|QWEN)\.md$/.test(path.posix.basename(doc.rel))) {
     const prose = line.text.replace(/`[^`]*`/g, '');
     for (const m of prose.matchAll(/(?:^|\s)@((?:\.{1,2}\/)?[\w-][\w./-]*\.md)\b/g)) candidates.set(m[1], 'error');
   }

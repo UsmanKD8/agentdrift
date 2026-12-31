@@ -376,3 +376,19 @@ test('reads Antigravity rules and compares only those that are always on', (t) =
     assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: `${always}Use yarn. See \`src/gone.js\`.` })).sort(), ['conflicting-tools', 'missing-path'], name);
   }
 });
+
+test('reads QWEN.md and WARP.md', (t) => {
+  const accepted = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    'QWEN.md': 'See @docs/a.md. Use pnpm, not yarn.',
+    'WARP.md': 'Use pnpm. Mention @docs/gone.md in chat.', // Warp does not document imports
+    'docs/a.md': '',
+    'docs/QWEN.md': 'Use yarn. See @a.md.',
+    'docs/warp-notes.md': 'Use yarn. See `src/gone.js`.',
+  });
+  assert.deepEqual(lint(accepted).findings, []);
+  for (const name of ['QWEN.md', 'WARP.md']) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: 'Use yarn. See `src/gone.js`.' })).sort(), ['conflicting-tools', 'missing-path'], name);
+  }
+  assert.deepEqual(rules(repo(t, { 'QWEN.md': 'See @docs/gone.md.' })), ['missing-path']);
+});
