@@ -430,3 +430,21 @@ test('does not compare style rules under a heading or list item about one langua
   const tools = repo(t, { 'AGENTS.md': '## Python\n\nUse pnpm.\n', 'CLAUDE.md': 'Use yarn.\n' });
   assert.deepEqual(rules(tools), ['conflicting-tools']);
 });
+
+test('reads .goosehints and a single .clinerules file', (t) => {
+  const clean = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    '.goosehints': 'Use pnpm.\n@docs/setup.md\nAsk @alice or write to team@example.md about `@docs/gone.md`.',
+    '.clinerules': 'Use pnpm. Mention @docs/gone.md in chat.', // Cline does not document imports in rules
+    'docs/setup.md': '',
+    'web/.goosehints': 'Use yarn.\n@notes.md',
+    'web/notes.md': '',
+  });
+  const { findings, files } = lint(clean);
+  assert.deepEqual(findings, []);
+  assert.equal(files.length ?? files, 4);
+  for (const name of ['.goosehints', '.clinerules']) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: 'Use yarn.' })), ['conflicting-tools']);
+  }
+  assert.deepEqual(rules(repo(t, { '.goosehints': '@docs/gone.md' })), ['missing-path']);
+});
