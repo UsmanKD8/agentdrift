@@ -213,7 +213,9 @@ export function check(root, found) {
       checkPaths(doc, line, root, found.paths, missing);
       checkScripts(doc, line, project, report);
       const prose = affirmative(line.text);
+      const aboutLanguage = line.context.some((parent) => LANGUAGE.test(parent)); // "## Python" above "Use 4 spaces"
       for (const [topic, values] of byTopic) {
+        if (aboutLanguage && topic.rule === 'conflicting-style') continue;
         for (const value of topic.values(line, prose)) if (!values.has(value)) values.set(value, line);
       }
     }

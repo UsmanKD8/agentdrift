@@ -411,3 +411,22 @@ test('reads Roo Code and Kilo Code rules and does not compare rules of one mode'
   }
   assert.deepEqual(rules(repo(t, { '.roo/rules-code/a.md': 'See `src/gone.js`.' })), ['missing-path']);
 });
+
+test('does not compare style rules under a heading or list item about one language', (t) => {
+  const general = '# App\n\n## Style\n\n- Use 2 spaces.\n- Use single quotes.\n- No semicolons.\n';
+  for (const text of [
+    '# App\n\n## Python\n\n- Use 4 spaces.\n- Use double quotes.\n- Use semicolons.\n',
+    '# App\n\n## Java code\n\n### Formatting\n\nUse 4 spaces.\n',
+    '# App\n\n## Style\n\n- Python:\n  - Use 4 spaces.\n\n  - Use double quotes.\n',
+  ]) assert.deepEqual(lint(repo(t, { 'AGENTS.md': text, 'CLAUDE.md': general })).findings, []);
+
+  for (const text of [
+    '# Python app\n\n## Style\n\nUse 4 spaces.\n', // the title is not a section
+    '# App\n\n## Python\n\nUse ruff.\n\n## Style\n\nUse 4 spaces.\n',
+    '# App\n\n- Python:\n  - Use ruff.\n- Use 4 spaces.\n',
+    '# App\n\n```sh\n## Python\n```\nUse 4 spaces.\n', // a comment in code is not a heading
+  ]) assert.deepEqual(rules(repo(t, { 'AGENTS.md': text, 'CLAUDE.md': general })), ['conflicting-style']);
+
+  const tools = repo(t, { 'AGENTS.md': '## Python\n\nUse pnpm.\n', 'CLAUDE.md': 'Use yarn.\n' });
+  assert.deepEqual(rules(tools), ['conflicting-tools']);
+});
