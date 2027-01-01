@@ -150,7 +150,7 @@ function checkPaths(doc, line, root, paths, missing) {
     if (severity === 'warning' && absent.includes(candidate)) continue;
     let target = candidate.replace(/[#?].*$/, '').replace(/:\d+$/, '');
     try { target = decodeURIComponent(target); } catch { /* keep the literal text */ }
-    if (!target || /[*{}<>$]|\.{3}|NNN|xxx|XXX/.test(target) || GENERATED.test(target)) continue;
+    if (!target || /[*{}<>$]|\.{3}|NNN|xxx|XXX|(?:^|\/)some[_-]/.test(target) || GENERATED.test(target)) continue;
     const options = target.startsWith('/') ? [path.join(root, target)] : [path.resolve(root, doc.dir, target), path.resolve(root, doc.scope, target), path.resolve(root, target)];
     const inside = options.filter((p) => !path.relative(root, p).startsWith('..'));
     if (!inside.length || inside.some(existsAsModule)) continue;
@@ -173,7 +173,8 @@ function checkScripts(doc, line, project, report) {
       if (script && project.hasPackage) {
         const name = script[2] ?? script[3];
         const builtin = script[1] === 'bun' && (script[3] || /[./]/.test(name));
-        if (!builtin && !name.startsWith('-') && !project.scripts.has(name) && !project.bins.has(name)) {
+        const placeholder = /^(?:command|script|task)-name$/.test(name);
+        if (!builtin && !placeholder && !name.startsWith('-') && !project.scripts.has(name) && !project.bins.has(name)) {
           report('missing-script', 'error', doc, line, `script "${name}" is not defined in any package.json`);
         }
       }

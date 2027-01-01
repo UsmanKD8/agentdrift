@@ -448,3 +448,30 @@ test('reads .goosehints and a single .clinerules file', (t) => {
   }
   assert.deepEqual(rules(repo(t, { '.goosehints': '@docs/gone.md' })), ['missing-path']);
 });
+
+test('reads .rules and AGENT.md in the root, where Zed reads them, and nowhere else', (t) => {
+  const clean = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    'AGENT.md': 'Use pnpm, not yarn. Mention @docs/gone.md in chat.', // Zed does not document imports
+    '.rules': 'Use pnpm.',
+    'agents/AGENT.md': 'Use yarn. See `src/gone.js`.',
+    'firewall/.rules': 'Use yarn. See `src/gone.js`.',
+    'udev.rules': 'Use yarn. See `src/gone.js`.',
+  });
+  const { findings, files } = lint(clean);
+  assert.deepEqual(findings, []);
+  assert.equal(files.length, 3);
+  for (const name of ['.rules', 'AGENT.md']) {
+    assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', [name]: 'Use yarn. See `src/gone.js`.' })).sort(), ['conflicting-tools', 'missing-path'], name);
+  }
+});
+
+test('accepts placeholder names such as some_module and command-name', (t) => {
+  const root = repo(t, {
+    'package.json': '{"scripts":{}}',
+    'src/main.rs': '',
+    '.rules': 'Prefer `src/some_module.rs` instead of `src/some_module/mod.rs`.\nRun workspace commands with `bun run command-name`.',
+    'AGENTS.md': 'See `src/awesome_module.rs`.\nRun `bun run command-names`.',
+  });
+  assert.deepEqual(lint(root).findings.map((f) => `${f.file} ${f.rule}`), ['AGENTS.md missing-path', 'AGENTS.md missing-script']);
+});
