@@ -13,6 +13,7 @@ const isInstructionFile = (rel) =>
   /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel) ||
   /(^|\/)\.(?:claude|augment|continue)\/rules\/.+\.md$/.test(rel) ||
   /(^|\/)\.roo\/rules(?:-[\w-]+)?\/.+\.md$/.test(rel) ||
+  /(^|\/)\.trae\/rules\/(?:[^/]+\/){0,3}[^/]+\.md$/.test(rel) || // Trae reads three levels of folders
   /(^|\/)\.(?:devin|windsurf|kilocode)\/rules\/[^/]+\.md$/.test(rel) ||
   /(^|\/)\.devin\/global_rules\.md$/.test(rel) ||
   /(^|\/)\.junie\/(?:guidelines|playbook|(?:guidelines|rules)\/[^/]+)\.md$/.test(rel) ||
@@ -24,7 +25,7 @@ const isInstructionFile = (rel) =>
 /** Directory whose code the file describes: `.github/x.md` describes the repo root. */
 const scopeOf = (rel) => {
   const dir = path.posix.dirname(rel);
-  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue|junie|amazonq|roo|kilocode)(\/.*)?$|(^|\/)\.agents?(\/rules)?$/, ''); // `.agents/skills/x` describes only itself
+  const scope = dir.replace(/(^|\/)\.(github|cursor|claude|clinerules|cline|devin|windsurf|kiro|augment|continue|junie|amazonq|roo|kilocode|trae)(\/.*)?$|(^|\/)\.agents?(\/rules)?$/, ''); // `.agents/skills/x` describes only itself
   return scope === '' ? '.' : scope;
 };
 
@@ -38,7 +39,8 @@ const isScoped = (rel, text) => {
   if (/^inclusion:[ \t]*["']?(?:fileMatch|manual|auto)\b/m.test(frontmatter)) return true; // Kiro
   if (/^type:[ \t]*["']?(?:agent_requested|manual)\b/m.test(frontmatter)) return true; // Augment
   if (/^regex:/m.test(frontmatter)) return true; // Continue
-  const onDemand = /^alwaysApply:[ \t]*["']?false\b/m.test(frontmatter); // Cursor and Continue
+  if (/^scene:/m.test(frontmatter) && !/^alwaysApply:[ \t]*["']?true\b/m.test(frontmatter)) return true; // Trae: only for commit messages
+  const onDemand = /^alwaysApply:[ \t]*["']?false\b/m.test(frontmatter); // Cursor, Continue and Trae
   const value = /^(?:globs|applyTo|paths):[ \t]*(.*)$/m.exec(frontmatter);
   if (!value) return onDemand;
   const glob = value[1].replace(/["']/g, '').trim();

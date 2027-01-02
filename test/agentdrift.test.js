@@ -478,6 +478,29 @@ test('reads replit.md in the root, where Replit reads it, and nowhere else', (t)
   assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', 'replit.md': 'Use yarn. See `src/gone.js`.' })).sort(), ['conflicting-tools', 'missing-path']);
 });
 
+test('reads Trae rules, and compares only those that always apply', (t) => {
+  const clean = repo(t, {
+    'AGENTS.md': 'Use pnpm. Indent with 2 spaces.',
+    '.trae/rules/web.md': '---\nalwaysApply: false\nglobs: *.ts,*.tsx\n---\nUse yarn.',
+    '.trae/rules/smart.md': '---\nalwaysApply: false\ndescription: For releases\n---\nUse yarn.',
+    '.trae/rules/git-commit-message.md': '---\nscene: git_message\n---\nIndent with 4 spaces.',
+    '.trae/rules/python.md': 'Indent with 4 spaces.',
+    '.trae/rules/a/b/c/d/deep.md': 'Use yarn.', // Trae stops after three levels
+    'web/.trae/rules/main.md': 'Use yarn.', // describes only web/
+    '.trae/documents/plan.md': 'Use yarn. See `src/gone.js`.',
+  });
+  const { findings, files } = lint(clean);
+  assert.deepEqual(findings, []);
+  assert.equal(files.length, 6);
+  const broken = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    '.trae/rules/project_rules.md': 'Use yarn. See `src/gone.js`.',
+    '.trae/rules/a/b/c/all.md': '---\nalwaysApply: true\n---\nUse yarn.',
+  });
+  assert.deepEqual(rules(broken).sort(), ['conflicting-tools', 'missing-path']);
+  assert.match(lint(broken).findings.find((f) => f.rule === 'conflicting-tools').message, /a\/b\/c\/all\.md/);
+});
+
 test('accepts placeholder names such as some_module and command-name', (t) => {
   const root = repo(t, {
     'package.json': '{"scripts":{}}',
