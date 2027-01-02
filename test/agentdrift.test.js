@@ -466,6 +466,18 @@ test('reads .rules and AGENT.md in the root, where Zed reads them, and nowhere e
   }
 });
 
+test('reads replit.md in the root, where Replit reads it, and nowhere else', (t) => {
+  const clean = repo(t, {
+    'AGENTS.md': 'Use pnpm.',
+    'replit.md': 'Use pnpm, not yarn. Mention @docs/gone.md in chat.', // Replit does not document imports
+    'docs/replit.md': 'Use yarn. See `src/gone.js`.',
+  });
+  const { findings, files } = lint(clean);
+  assert.deepEqual(findings, []);
+  assert.equal(files.length, 2);
+  assert.deepEqual(rules(repo(t, { 'AGENTS.md': 'Use pnpm.', 'replit.md': 'Use yarn. See `src/gone.js`.' })).sort(), ['conflicting-tools', 'missing-path']);
+});
+
 test('accepts placeholder names such as some_module and command-name', (t) => {
   const root = repo(t, {
     'package.json': '{"scripts":{}}',

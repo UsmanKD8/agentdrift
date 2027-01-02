@@ -7,6 +7,7 @@ const ROOT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'QWEN.md', 'W
 const isInstructionFile = (rel) =>
   ROOT_NAMES.has(path.posix.basename(rel)) ||
   rel === '.rules' || rel === 'AGENT.md' || // Zed reads these at the project root; elsewhere the names can mean anything
+  rel === 'replit.md' || // Replit does not look in subdirectories
   /(^|\/)\.github\/copilot-instructions\.md$/.test(rel) ||
   /(^|\/)\.github\/instructions\/.+\.instructions\.md$/.test(rel) ||
   /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(rel) ||
